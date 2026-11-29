@@ -334,7 +334,9 @@ For production deployment, improve the following:
 
 - Use real CIC-IDS2017, UNSW-NB15, or organization-specific flow data.
 - Add model drift monitoring.
-- Add authentication and TLS for Elasticsearch and Kibana.
+- Add authentication and TLS for Elasticsearch and Kibana. Until then,
+  `docker-compose.yml` publishes both on `127.0.0.1` only; keep it that way
+  while security is disabled.
 - Replace the mock log producer with a real Zeek sensor.
 - Add case management integration.
 - Tune `ALERT_THRESHOLD` on real traffic with `evaluate_model.py`'s threshold
