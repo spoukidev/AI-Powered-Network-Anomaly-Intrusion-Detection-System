@@ -168,6 +168,21 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("train_model.py", stderr.getvalue())
 
+    def test_unreadable_logs_are_reported_with_their_path(self) -> None:
+        root = Path(self.temp_dir.name)
+        truncated = root / "conn.truncated.log.gz"
+        truncated.write_bytes(gzip.compress(ZEEK_TSV.encode("utf-8"))[:-12])
+        not_gzip = root / "conn.plain.log.gz"
+        not_gzip.write_text(ZEEK_TSV, encoding="utf-8")
+        not_utf8 = root / "conn.latin1.log"
+        not_utf8.write_bytes(ZEEK_TSV.encode("utf-8") + b"\xff\xfe broken\n")
+
+        for path in (truncated, not_gzip, not_utf8):
+            with self.subTest(path=path.name):
+                code, summary, error = self.run_cli(str(path))
+                self.assertEqual((code, summary), (1, None))
+                self.assertIn(f"cannot read {path}", error)
+
     def test_invalid_threshold_is_a_usage_error(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             score_logs.parse_args(["conn.log", "--threshold", "1.5"])

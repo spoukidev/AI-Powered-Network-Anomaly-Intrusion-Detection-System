@@ -26,6 +26,7 @@ import gzip
 import json
 import logging
 import sys
+import zlib
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
@@ -199,16 +200,21 @@ def score_files(
 
     for path in paths:
         summary.files.append(str(path))
-        with _open_text(path) as handle:
-            score_records(
-                iter_zeek_records(handle),
-                bundle["model"],
-                extractor,
-                threshold,
-                summary,
-                flow_out=flow_out,
-                alert_out=alert_out,
-            )
+        try:
+            with _open_text(path) as handle:
+                score_records(
+                    iter_zeek_records(handle),
+                    bundle["model"],
+                    extractor,
+                    threshold,
+                    summary,
+                    flow_out=flow_out,
+                    alert_out=alert_out,
+                )
+        except (PermissionError, gzip.BadGzipFile, EOFError, zlib.error, UnicodeDecodeError) as exc:
+            # Corrupt or still-being-written .gz archives raise BadGzipFile/EOFError/zlib.error
+            # and non-UTF-8 bytes raise UnicodeDecodeError; report which file failed.
+            raise ValueError(f"cannot read {path}: {exc}") from exc
     return summary
 
 
